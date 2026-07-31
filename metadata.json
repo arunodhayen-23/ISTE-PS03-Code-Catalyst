@@ -1,0 +1,6 @@
+{
+  "name": "Fire Safety Inspector",
+  "description": "Fire Safety Inspection and Emergency Response Management System featuring interactive floor plans, hazard reporting, offline sync, role-based security, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
