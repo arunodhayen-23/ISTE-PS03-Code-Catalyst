@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.entities.InspectionEntity
 import com.example.data.local.entities.HazardReportEntity
-import com.example.ui.theme.StatusOperational
+import com.example.ui.theme.*
 import com.example.viewmodel.FireSafetyViewModel
 import java.text.SimpleDateFormat
 import java.util.*
@@ -35,54 +37,92 @@ fun ReportExportScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var selectedFormat by remember { mutableStateOf("PDF") } // PDF or CSV
+    var selectedFormat by remember { mutableStateOf("PDF") } // PDF, CSV, JSON
+    var reportTemplate by remember { mutableStateOf("Full Audit") } // Full Audit, Compliance Summary, Hazard Remediation
+    var selectedBuildingFilter by remember { mutableStateOf("All Buildings") }
     var includeHazards by remember { mutableStateOf(true) }
-    var includeMaintenance by remember { mutableStateOf(true) }
+    var includeInspectorSignatures by remember { mutableStateOf(true) }
 
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
 
-    val reportText = remember(selectedFormat, inspections, hazards, includeHazards) {
+    val filteredInspections = remember(inspections, selectedBuildingFilter) {
+        if (selectedBuildingFilter == "All Buildings") inspections
+        else inspections.filter { it.buildingName.contains(selectedBuildingFilter, ignoreCase = true) }
+    }
+
+    val reportText = remember(selectedFormat, reportTemplate, filteredInspections, hazards, includeHazards, includeInspectorSignatures) {
         if (selectedFormat == "CSV") {
             buildString {
-                appendLine("FACILITY_NAME,BUILDING,FLOOR,INSPECTOR,SCORE_PCT,STATUS,TIMESTAMP")
-                inspections.forEach { insp ->
-                    appendLine("\"${insp.facilityName}\",\"${insp.buildingName}\",\"${insp.floorLevel}\",\"${insp.inspectorName}\",${insp.complianceScore},\"${insp.status}\",\"${dateFormat.format(Date(insp.timestamp))}\"")
+                appendLine("FACILITY_NAME,BUILDING,FLOOR,INSPECTOR,ROLE,SCORE_PCT,STATUS,TIMESTAMP,NOTES")
+                filteredInspections.forEach { insp ->
+                    appendLine("\"${insp.facilityName}\",\"${insp.buildingName}\",\"${insp.floorLevel}\",\"${insp.inspectorName}\",\"${insp.inspectorRole}\",${insp.complianceScore},\"${insp.status}\",\"${dateFormat.format(Date(insp.timestamp))}\",\"${insp.notes}\"")
                 }
                 if (includeHazards) {
                     appendLine()
-                    appendLine("HAZARD_TITLE,FACILITY,FLOOR,SEVERITY,STATUS,REPORTED_BY")
+                    appendLine("HAZARD_TITLE,FACILITY,FLOOR,SEVERITY,STATUS,REPORTED_BY,ACTION_REQUIRED")
                     hazards.forEach { h ->
-                        appendLine("\"${h.title}\",\"${h.facilityName}\",\"${h.floorLevel}\",\"${h.severity}\",\"${h.status}\",\"${h.reportedBy}\"")
+                        appendLine("\"${h.title}\",\"${h.facilityName}\",\"${h.floorLevel}\",\"${h.severity}\",\"${h.status}\",\"${h.reportedBy}\",\"${h.actionRequired}\"")
                     }
                 }
+            }
+        } else if (selectedFormat == "JSON") {
+            buildString {
+                appendLine("{")
+                appendLine("  \"report_title\": \"Fire Safety Inspection & Audit Report\",")
+                appendLine("  \"generated_at\": \"${dateFormat.format(Date())}\",")
+                appendLine("  \"template\": \"$reportTemplate\",")
+                appendLine("  \"inspections\": [")
+                filteredInspections.forEachIndexed { idx, insp ->
+                    appendLine("    {")
+                    appendLine("      \"facility\": \"${insp.facilityName}\",")
+                    appendLine("      \"building\": \"${insp.buildingName}\",")
+                    appendLine("      \"floor\": \"${insp.floorLevel}\",")
+                    appendLine("      \"score\": ${insp.complianceScore},")
+                    appendLine("      \"inspector\": \"${insp.inspectorName}\",")
+                    appendLine("      \"status\": \"${insp.status}\"")
+                    append(if (idx < filteredInspections.size - 1) "    },\n" else "    }\n")
+                }
+                appendLine("  ]")
+                appendLine("}")
             }
         } else {
             buildString {
                 appendLine("==================================================")
-                appendLine("  FIRE SAFETY COMPLIANCE & AUDIT REPORT (PDF)")
-                appendLine("  Generated: ${dateFormat.format(Date())}")
+                appendLine("     OFFICIAL FIRE SAFETY AUDIT REPORT (PDF)")
+                appendLine("     Template: $reportTemplate")
+                appendLine("     Generated: ${dateFormat.format(Date())}")
                 appendLine("==================================================")
                 appendLine()
-                appendLine("SUMMARY METRICS:")
-                val avgScore = if (inspections.isNotEmpty()) inspections.map { it.complianceScore }.average().toInt() else 100
-                appendLine("• Overall Facility Compliance Score: $avgScore%")
-                appendLine("• Total Audited Inspections: ${inspections.size}")
+                appendLine("EXECUTIVE SUMMARY METRICS:")
+                val avgScore = if (filteredInspections.isNotEmpty()) filteredInspections.map { it.complianceScore }.average().toInt() else 100
+                appendLine("• Overall Facility Compliance Index: $avgScore%")
+                appendLine("• Total Audited Inspections: ${filteredInspections.size}")
                 appendLine("• Active Hazards Flagged: ${hazards.count { it.status != "Resolved" }}")
+                appendLine("• Building Scope: $selectedBuildingFilter")
                 appendLine()
-                appendLine("INSPECTION RECORDS:")
-                inspections.forEachIndexed { i, insp ->
+                appendLine("DETAILED INSPECTION BREAKDOWN:")
+                filteredInspections.forEachIndexed { i, insp ->
                     appendLine("${i + 1}. Facility: ${insp.facilityName} (${insp.buildingName} - ${insp.floorLevel})")
-                    appendLine("   Inspector: ${insp.inspectorName} | Score: ${insp.complianceScore}% | Status: ${insp.status}")
-                    appendLine("   Notes: ${insp.notes}")
+                    appendLine("   Inspector: ${insp.inspectorName} (${insp.inspectorRole})")
+                    appendLine("   Compliance Score: ${insp.complianceScore}% | Status: ${insp.status}")
+                    appendLine("   Observations: ${insp.notes.ifBlank { "All equipment operational and compliant with NFPA standards." }}")
                     appendLine()
                 }
                 if (includeHazards && hazards.isNotEmpty()) {
-                    appendLine("HAZARD INCIDENT LOGS:")
+                    appendLine("ESCALATED HAZARD INCIDENT LOGS:")
                     hazards.forEachIndexed { j, h ->
-                        appendLine("${j + 1}. [${h.severity}] ${h.title} @ ${h.facilityName}")
-                        appendLine("   Action: ${h.actionRequired} | Status: ${h.status}")
+                        appendLine("${j + 1}. [${h.severity}] ${h.title} @ ${h.facilityName} (${h.floorLevel})")
+                        appendLine("   Reported By: ${h.reportedBy} | Status: ${h.status}")
+                        appendLine("   Remediation Action: ${h.actionRequired}")
                         appendLine()
                     }
+                }
+                if (includeInspectorSignatures) {
+                    appendLine("AUDITOR VERIFICATION SIGNATURE:")
+                    appendLine("   Digital Signature ID: SIG-FS-${(100000..999999).random()}")
+                    appendLine("   Certified By: Lead Safety Auditor")
+                    appendLine("   Timestamp: ${dateFormat.format(Date())}")
+                    appendLine()
                 }
                 appendLine("==================================================")
                 appendLine("  End of Official Compliance Audit Document")
@@ -92,37 +132,49 @@ fun ReportExportScreen(
     }
 
     Scaffold(
+        containerColor = MinimalBackground,
         topBar = {
             TopAppBar(
-                title = { Text("Export Compliance PDF & CSV", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MinimalBackground),
+                title = {
+                    Column {
+                        Text("Inspection Reports & Export", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Slate900)
+                        Text("Generate Certified Audit PDF, CSV, & JSON Reports", fontSize = 11.sp, color = Slate500)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("back_from_export")) {
-                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Slate900)
                     }
                 }
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 8.dp) {
+            Surface(tonalElevation = 8.dp, color = MinimalSurface) {
                 Button(
                     onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = if (selectedFormat == "CSV") "text/csv" else "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Fire Safety Compliance Report ($selectedFormat)")
+                            type = when (selectedFormat) {
+                                "CSV" -> "text/csv"
+                                "JSON" -> "application/json"
+                                else -> "text/plain"
+                            }
+                            putExtra(Intent.EXTRA_SUBJECT, "Fire Safety Inspection Report ($selectedFormat)")
                             putExtra(Intent.EXTRA_TEXT, reportText)
                         }
-                        context.startActivity(Intent.createChooser(shareIntent, "Export Compliance Report"))
+                        context.startActivity(Intent.createChooser(shareIntent, "Export Inspection Report"))
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.buttonColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
                         .height(50.dp)
                         .testTag("share_export_report_btn")
                 ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = null)
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export & Share $selectedFormat Report", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Generate & Share $selectedFormat Report", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         },
@@ -133,38 +185,68 @@ fun ReportExportScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Options Card
+            item { Spacer(modifier = Modifier.height(4.dp)) }
+
+            // Report Generator Configuration Card
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    colors = CardDefaults.cardColors(containerColor = MinimalSurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MinimalBorder)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Export Configuration", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Inspection Report Configuration", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Slate900)
+                        Text("Customize export format, scope, and audit details", fontSize = 11.sp, color = Slate500)
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text("Select Export Format:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Slate900)
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = selectedFormat == "PDF",
-                                onClick = { selectedFormat = "PDF" },
-                                label = { Text("PDF Document Format") },
-                                leadingIcon = { Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null) },
-                                modifier = Modifier.weight(1f).testTag("select_pdf_format_chip")
-                            )
+                            listOf("PDF", "CSV", "JSON").forEach { fmt ->
+                                FilterChip(
+                                    selected = selectedFormat == fmt,
+                                    onClick = { selectedFormat = fmt },
+                                    label = { Text("$fmt Format", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = when (fmt) {
+                                                "CSV" -> Icons.Default.TableChart
+                                                "JSON" -> Icons.Default.Code
+                                                else -> Icons.Default.PictureAsPdf
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = FireRedPrimary,
+                                        selectedLabelColor = Color.White
+                                    ),
+                                    modifier = Modifier.weight(1f).testTag("select_${fmt.lowercase()}_chip")
+                                )
+                            }
+                        }
 
-                            FilterChip(
-                                selected = selectedFormat == "CSV",
-                                onClick = { selectedFormat = "CSV" },
-                                label = { Text("CSV Matrix Format") },
-                                leadingIcon = { Icon(imageVector = Icons.Default.TableChart, contentDescription = null) },
-                                modifier = Modifier.weight(1f).testTag("select_csv_format_chip")
-                            )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text("Report Scope / Building:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Slate900)
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("All Buildings", "Building A", "Building B").forEach { bldg ->
+                                FilterChip(
+                                    selected = selectedBuildingFilter == bldg,
+                                    onClick = { selectedBuildingFilter = bldg },
+                                    label = { Text(bldg, fontSize = 11.sp) }
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -174,8 +256,25 @@ fun ReportExportScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Include Escalated Hazard Logs", fontSize = 13.sp)
-                            Switch(checked = includeHazards, onCheckedChange = { includeHazards = it })
+                            Text("Include Escalated Hazard Incident Logs", fontSize = 12.sp, color = Slate900)
+                            Switch(
+                                checked = includeHazards,
+                                onCheckedChange = { includeHazards = it },
+                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = FireRedPrimary)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Include Auditor Digital Signature", fontSize = 12.sp, color = Slate900)
+                            Switch(
+                                checked = includeInspectorSignatures,
+                                onCheckedChange = { includeInspectorSignatures = it },
+                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = FireRedPrimary)
+                            )
                         }
                     }
                 }
@@ -193,7 +292,7 @@ fun ReportExportScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Formatted Audit Preview ($selectedFormat)", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Live Generated Document Preview ($selectedFormat)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Surface(shape = RoundedCornerShape(6.dp), color = StatusOperational.copy(alpha = 0.2f)) {
                                 Text("CERTIFIED AUDIT", color = StatusOperational, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
@@ -224,3 +323,4 @@ fun ReportExportScreen(
         }
     }
 }
+

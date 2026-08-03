@@ -51,6 +51,7 @@ fun HomeScreen(
     onNavigateToExport: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToAdmin: () -> Unit,
+    onNavigateToEmergencyResponse: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val urgentAlerts = viewModel.notifications.value
@@ -206,26 +207,51 @@ fun HomeScreen(
 
         // Emergency Escalation Action Bar
         item {
-            Button(
-                onClick = onNavigateToHazards,
-                colors = ButtonDefaults.buttonColors(containerColor = SeverityCritical),
-                shape = RoundedCornerShape(14.dp),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .testTag("rapid_incident_escalation_btn")
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "RAPID INCIDENT ESCALATION",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
+                Button(
+                    onClick = onNavigateToEmergencyResponse,
+                    colors = ButtonDefaults.buttonColors(containerColor = SeverityCritical),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("emergency_response_dashboard_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "EMERGENCY DASHBOARD",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Button(
+                    onClick = onNavigateToHazards,
+                    colors = ButtonDefaults.buttonColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.testTag("rapid_incident_escalation_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "REPORT HAZARD",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 

@@ -47,6 +47,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Admin : Screen("admin", "Admin", Icons.Default.AdminPanelSettings)
     object Notifications : Screen("notifications", "Notifications", Icons.Default.Notifications)
     object Export : Screen("export", "Export", Icons.Default.PictureAsPdf)
+    object EmergencyResponse : Screen("emergency_response", "Emergency", Icons.Default.Shield)
 }
 
 @Composable
@@ -156,7 +157,17 @@ fun FireSafetyApp() {
                     onNavigateToAnalytics = { navController.navigate(Screen.Analytics.route) },
                     onNavigateToExport = { navController.navigate(Screen.Export.route) },
                     onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
-                    onNavigateToAdmin = { navController.navigate(Screen.Admin.route) }
+                    onNavigateToAdmin = { navController.navigate(Screen.Admin.route) },
+                    onNavigateToEmergencyResponse = { navController.navigate(Screen.EmergencyResponse.route) }
+                )
+            }
+
+            composable(Screen.EmergencyResponse.route) {
+                EmergencyResponseDashboardScreen(
+                    viewModel = viewModel,
+                    hazards = hazards,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToFloorPlan = { navController.navigate(Screen.FloorPlan.route) }
                 )
             }
 
